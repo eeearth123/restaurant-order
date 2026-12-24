@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จอครัว · สูตรลับตำรับต้นเจียน</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--orange:#E8590C;--wood:#6B4226;--cream:#FFF6E9;--paper:#FFFDF8;--line:#EADBC8;--grey:#8C7B6B;
+        --new:#E8590C;--cook:#D99A00;--done:#2F8F5B;--red:#C62828}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:'Prompt',sans-serif;background:var(--cream);color:var(--wood);min-height:100vh}
+  header{position:sticky;top:0;z-index:5;background:var(--wood);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:18px;font-weight:600;flex:1}
+  .pill{font-size:13px;padding:4px 10px;border-radius:999px;background:#8a6248}
+  .hbtn{background:none;border:1px solid #a88569;color:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px}
+  .hbtn.on{background:var(--cream);color:var(--wood)}
+  .offline{display:none;background:var(--red);color:#fff;text-align:center;padding:8px;font-weight:500}
+  .offline.show{display:block}
+  .board{display:grid;grid-template-columns:1fr;gap:14px;padding:14px}
+  @media (min-width:760px){.board{grid-template-columns:1fr 1fr 1fr}}
+  .col h2{font-size:15px;font-weight:600;margin:0 2px 8px;display:flex;justify-content:space-between}
+  .col h2 span{color:var(--grey);font-weight:400}
+  .card{background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--new);border-radius:14px;padding:12px;margin-bottom:10px}
+  .card.cook{border-left-color:var(--cook)} .card.done{border-left-color:var(--done);opacity:.7}
+  .card.fresh{animation:flash 1.2s ease 3}
+  @keyframes flash{50%{background:#FFE3D1}}
+  .top{display:flex;justify-content:space-between;align-items:baseline}
+  .tbl{font-size:28px;font-weight:600;line-height:1}
+  .age{font-size:13px;color:var(--grey)} .age.late{color:var(--red);font-weight:600}
+  .oid{font-size:12px;color:var(--grey);margin-top:2px}
+  ul{list-style:none;margin:10px 0}
+  li{font-size:18px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .note{background:#FFF0C2;border-radius:8px;padding:6px 8px;font-size:15px;margin-bottom:10px}
+  .acts{display:flex;gap:8px}
+  .go{flex:1;border:none;border-radius:12px;padding:14px;font:inherit;font-size:17px;font-weight:500;color:#fff;background:var(--new)}
+  .go.cook{background:var(--cook)} .go.done{background:var(--done)}
+  .back{border:1px solid var(--line);background:none;border-radius:12px;padding:0 16px;min-height:48px;font:inherit;font-size:18px;color:var(--grey)}
+  .empty{color:var(--grey);text-align:center;padding:20px;border:1px dashed var(--line);border-radius:14px}
+  .center{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}
+  .pinbox{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:320px}
+  .pinbox input{width:100%;font:inherit;font-size:28px;letter-spacing:10px;text-align:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:14px 0 6px}
+  .err{color:var(--red);font-size:14px;min-height:20px}
+  .menu{padding:14px;display:grid;grid-template-columns:1fr;gap:8px}
+  @media (min-width:760px){.menu{grid-template-columns:1fr 1fr 1fr}}
+  .mitem{display:flex;justify-content:space-between;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .mitem.off .mname{text-decoration:line-through;color:var(--grey)}
+  .sw{border:none;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;color:#fff;background:var(--done)}
+  .sw.off{background:var(--red)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ===== ตั้งค่าตรงนี้ ===== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwewu2qnfiisXaA0qKtHNizxfLhxGqE3vxXJl1R-TtmiHM5Brja64F5kKbr-tp5fg/exec';   // URL เดียวกับใน index.html
+const POLL_MS = 10000;     // ดึงออเดอร์ใหม่ทุก 10 วินาที
+const LATE_MIN = 15;       // รอเกินกี่นาทีให้ขึ้นสีแดง
+
+const S = { pin: localStorage.getItem('k_pin') || '', orders: [], menu: [], seen: null, view: 'orders',
+            queue: JSON.parse(localStorage.getItem('k_queue') || '[]'), online: true, timer: null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(body) {
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                   body: JSON.stringify({ ...body, pin: S.pin }) });
+  return r.json();
+}
+
+/* ---------- PIN ---------- */
+function showPin(msg) {
+  clearInterval(S.timer);
+  $('#app').innerHTML = `<div class="center"><div class="pinbox">
+    <div style="font-size:40px">👨‍🍳</div><h2>จอครัว</h2>
+    <input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+    <div class="err" id="perr">${esc(msg || '')}</div>
+    <button class="go" style="width:100%" onclick="login()">เข้าใช้งาน</button></div></div>`;
+  $('#pin').focus();
+  $('#pin').onkeydown = e => { if (e.key === 'Enter') login(); };
+}
+
+async function login() {
+  const v = $('#pin').value.trim();
+  if (!v) { $('#perr').textContent = 'กรุณาใส่ PIN'; return; }
+  S.pin = v;
+  unlockAudio();
+  $('#perr').textContent = 'กำลังตรวจสอบ...';
+  try {
+    const res = await api({ action: 'kitchenOrders' });
+    if (res.auth === false) { S.pin = ''; $('#perr').textContent = 'PIN ไม่ถูกต้อง'; return; }
+    localStorage.setItem('k_pin', S.pin);
+    startBoard(res);
+  } catch (e) { $('#perr').textContent = 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต'; }
+}
+
+function logout() { localStorage.removeItem('k_pin'); S.pin = ''; showPin(); }
+
+/* ---------- เสียงเตือน ---------- */
+let actx;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
+function ding() {
+  if (!actx) return;
+  [0, 0.25].forEach((d, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = i ? 1320 : 880; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.4, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d + 0.35);
+    o.start(actx.currentTime + d); o.stop(actx.currentTime + d + 0.4);
+  });
+}
+
+/* ---------- กันจอดับ ---------- */
+async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+/* ---------- บอร์ด ---------- */
+function startBoard(first) {
+  keepAwake();
+  apply(first);
+  clearInterval(S.timer);
+  S.timer = setInterval(poll, POLL_MS);
+  setInterval(render, 30000); // อัปเดตเวลารอ
+}
+
+async function poll() {
+  await flushQueue();
+  try {
+    const res = await api({ action: 'kitchenOrders' });
+    if (res.auth === false) return showPin('PIN ถูกเปลี่ยน กรุณาเข้าใหม่');
+    S.online = true;
+    apply(res);
+  } catch (e) { S.online = false; render(); }   // เน็ตหลุด: แสดงข้อมูลเดิมต่อ
+}
+
+function apply(res) {
+  // คำสั่งที่ยังค้างในคิว (กดตอนเน็ตหลุด) ให้ทับสถานะจากเซิร์ฟเวอร์ไว้ก่อน
+  S.queue.filter(q => q.action === 'updateStatus').forEach(q => {
+    const o = res.orders.find(x => x.orderId === q.orderId); if (o) o.status = q.status;
+  });
+  const fresh = [];
+  if (S.seen) res.orders.forEach(o => { if (!S.seen.has(o.orderId) && o.status === 'ใหม่') fresh.push(o.orderId); });
+  S.seen = new Set(res.orders.map(o => o.orderId));
+  S.orders = res.orders; S.menu = res.menu; S.serverOffset = res.now - Date.now();
+  if (fresh.length) ding();
+  render(fresh);
+}
+
+function render(fresh = []) {
+  const now = Date.now() + (S.serverOffset || 0);
+  const by = st => S.orders.filter(o => o.status === st).sort((a, b) => a.time - b.time);
+  const col = (st, title, cls) => {
+    const list = st === 'เสิร์ฟแล้ว' ? by(st).reverse() : by(st);
+    return `<section class="col"><h2>${title} <span>${list.length}</span></h2>
+      ${list.length ? list.map(o => card(o, cls, now, fresh.includes(o.orderId))).join('') : '<div class="empty">ไม่มีรายการ</div>'}</section>`;
+  };
+  $('#app').innerHTML = `
+    <header>
+      <h1>👨‍🍳 จอครัว</h1>
+      <button class="hbtn ${S.view === 'orders' ? 'on' : ''}" onclick="setView('orders')">ออเดอร์</button>
+      <button class="hbtn ${S.view === 'menu' ? 'on' : ''}" onclick="setView('menu')">เมนูหมด</button>
+      <button class="hbtn" onclick="logout()">ออก</button>
+    </header>
+    <div class="offline ${S.online ? '' : 'show'}">🔴 ขาดการเชื่อมต่อ — ข้อมูลอาจไม่อัปเดต${S.queue.length ? ` · รอส่ง ${S.queue.length} รายการ` : ''}</div>
+    ${S.view === 'orders'
+      ? `<div class="board">${col('ใหม่', '🆕 ออเดอร์ใหม่', '')}${col('กำลังทำ', '🔥 กำลังทำ', 'cook')}${col('เสิร์ฟแล้ว', '✅ เสิร์ฟล่าสุด', 'done')}</div>`
+      : menuView()}`;
+}
+
+function card(o, cls, now, isFresh) {
+  const mins = Math.max(0, Math.floor((now - o.time) / 60000));
+  const next = { 'ใหม่': ['กำลังทำ', 'เริ่มทำ', 'cook'], 'กำลังทำ': ['เสิร์ฟแล้ว', 'เสิร์ฟแล้ว', 'done'] }[o.status];
+  const prev = { 'กำลังทำ': 'ใหม่', 'เสิร์ฟแล้ว': 'กำลังทำ' }[o.status];
+  return `<div class="card ${cls} ${isFresh ? 'fresh' : ''}">
+    <div class="top"><div class="tbl">โต๊ะ ${esc(o.table)}</div>
+      <div class="age ${mins >= LATE_MIN && o.status !== 'เสิร์ฟแล้ว' ? 'late' : ''}">${mins} นาที</div></div>
+    <div class="oid">${esc(o.orderId)}</div>
+    <ul>${o.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    ${o.note ? `<div class="note">📝 ${esc(o.note)}</div>` : ''}
+    <div class="acts">
+      ${prev ? `<button class="back" onclick="setStatus('${esc(o.orderId)}','${prev}')">↩</button>` : ''}
+      ${next ? `<button class="go ${next[2]}" onclick="setStatus('${esc(o.orderId)}','${next[0]}')">${next[1]}</button>` : ''}
+    </div></div>`;
+}
+
+function setView(v) { S.view = v; render(); }
+
+/* ---------- เปลี่ยนสถานะ (อัปเดตจอทันที แล้วค่อยส่ง ถ้าเน็ตหลุดเก็บเข้าคิว) ---------- */
+async function setStatus(orderId, status) {
+  const o = S.orders.find(x => x.orderId === orderId); if (!o) return;
+  o.status = status; render();
+  await send({ action: 'updateStatus', orderId, status });
+}
+
+async function toggle(id, available) {
+  const m = S.menu.find(x => x.id === id); if (!m) return;
+  m.available = available; render();
+  await send({ action: 'toggleMenu', id, available });
+}
+
+async function send(cmd) {
+  try {
+    const res = await api(cmd);
+    if (res.auth === false) return showPin('PIN ถูกเปลี่ยน กรุณาเข้าใหม่');
+    S.online = true;
+  } catch (e) {
+    S.online = false;
+    S.queue = S.queue.filter(q => !(q.action === cmd.action && (q.orderId || q.id) === (cmd.orderId || cmd.id)));
+    S.queue.push(cmd);
+    localStorage.setItem('k_queue', JSON.stringify(S.queue));
+  }
+  render();
+}
+
+async function flushQueue() {
+  while (S.queue.length) {
+    try { await api(S.queue[0]); } catch (e) { return; }
+    S.queue.shift();
+    localStorage.setItem('k_queue', JSON.stringify(S.queue));
+  }
+}
+
+/* ---------- เมนูหมด ---------- */
+function menuView() {
+  return `<div class="menu">${S.menu.map(m => `
+    <div class="mitem ${m.available ? '' : 'off'}">
+      <div><div class="mname">${esc(m.name)}</div><div class="oid">${esc(m.category)}</div></div>
+      <button class="sw ${m.available ? '' : 'off'}" onclick="toggle(${m.id}, ${!m.available})">${m.available ? 'มีขาย' : 'หมดแล้ว'}</button>
+    </div>`).join('')}</div>`;
+}
+
+/* ---------- เริ่ม ---------- */
+if (S.pin) {
+  api({ action: 'kitchenOrders' })
+    .then(res => res.auth === false ? showPin('PIN ไม่ถูกต้อง') : startBoard(res))
+    .catch(() => showPin('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต'));
+  document.addEventListener('click', unlockAudio, { once: true });
+} else {
+  showPin();
+}
+</script>
+</body>
+</html>
