@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>จอครัว · สูตรลับตำรับต้นเจียน</title>
+<title>จอครัว</title>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root{--orange:#E8590C;--wood:#6B4226;--cream:#FFF6E9;--paper:#FFFDF8;--line:#EADBC8;--grey:#8C7B6B;
-        --new:#E8590C;--cook:#D99A00;--done:#2F8F5B;--red:#C62828}
+  :root{--orange-d:#C94A07;--orange-soft:#FFE9DA;--wood-2:#8a6248;--wood-3:#a88569;--on-wood:#F5D7B2;--font:'Prompt';--orange:#E8590C;--wood:#6B4226;--cream:#FFF6E9;--paper:#FFFDF8;--line:#EADBC8;--grey:#8C7B6B;
+        --new:var(--orange);--cook:#D99A00;--done:#2F8F5B;--red:#C62828}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{font-family:'Prompt',sans-serif;background:var(--cream);color:var(--wood);min-height:100vh}
+  body{font-family:var(--font),'Prompt',sans-serif;background:var(--cream);color:var(--wood);min-height:100vh}
   header{position:sticky;top:0;z-index:5;background:var(--wood);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   header h1{font-size:18px;font-weight:600;flex:1}
-  .pill{font-size:13px;padding:4px 10px;border-radius:999px;background:#8a6248}
-  .hbtn{background:none;border:1px solid #a88569;color:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px}
+  .pill{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--wood-2)}
+  .hbtn{background:none;border:1px solid var(--wood-3);color:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px}
   .hbtn.on{background:var(--cream);color:var(--wood)}
   .offline{display:none;background:var(--red);color:#fff;text-align:center;padding:8px;font-weight:500}
   .offline.show{display:block}
@@ -24,7 +24,7 @@
   .card{background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--new);border-radius:14px;padding:12px;margin-bottom:10px}
   .card.cook{border-left-color:var(--cook)} .card.done{border-left-color:var(--done);opacity:.7}
   .card.fresh{animation:flash 1.2s ease 3}
-  @keyframes flash{50%{background:#FFE3D1}}
+  @keyframes flash{50%{background:var(--orange-soft)}}
   .top{display:flex;justify-content:space-between;align-items:baseline}
   .tbl{font-size:28px;font-weight:600;line-height:1}
   .age{font-size:13px;color:var(--grey)} .age.late{color:var(--red);font-weight:600}
@@ -55,6 +55,40 @@
 <script>
 /* ===== ตั้งค่าตรงนี้ ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwewu2qnfiisXaA0qKtHNizxfLhxGqE3vxXJl1R-TtmiHM5Brja64F5kKbr-tp5fg/exec';   // URL เดียวกับใน index.html
+
+// ===== ธีมร้าน: ดึงจากชีต Config ผ่าน API แล้วจำไว้ในเครื่อง (เปิดครั้งหน้าใช้ธีมล่าสุดทันที) =====
+function mixHex(a, b, w) {
+  const h = x => { x = String(x || '').replace('#', ''); if (x.length === 3) x = x.split('').map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(x.substr(i, 2), 16) || 0); };
+  const A = h(a), B = h(b);
+  return '#' + A.map((v, i) => Math.round(v * (1 - w) + B[i] * w).toString(16).padStart(2, '0')).join('');
+}
+function applyTheme(t) {
+  if (!t || !t.primary) return;
+  const r = document.documentElement.style;
+  r.setProperty('--orange', t.primary);
+  r.setProperty('--orange-d', mixHex(t.primary, '#000000', 0.15));
+  r.setProperty('--orange-soft', mixHex(t.primary, '#FFFFFF', 0.85));
+  r.setProperty('--wood', t.dark);
+  r.setProperty('--wood-2', mixHex(t.dark, '#FFFFFF', 0.25));
+  r.setProperty('--wood-3', mixHex(t.dark, '#FFFFFF', 0.4));
+  r.setProperty('--on-wood', mixHex(t.dark, '#FFFFFF', 0.7));
+  r.setProperty('--cream', t.bg);
+  r.setProperty('--paper', t.card);
+  r.setProperty('--line', t.line);
+  r.setProperty('--grey', t.muted);
+  if (t.font && /^[A-Za-z0-9 ]{2,40}$/.test(t.font)) {
+    if (!document.getElementById('theme-font')) {
+      const l = document.createElement('link'); l.id = 'theme-font'; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(t.font).replace(/%20/g, '+') + ':wght@400;500;600&display=swap';
+      document.head.appendChild(l);
+    }
+    r.setProperty('--font', "'" + t.font + "'");
+  }
+  if (t.shopName && document.title.indexOf(t.shopName) < 0) document.title = document.title + ' · ' + t.shopName;
+  try { localStorage.setItem('theme', JSON.stringify(t)); } catch (e) {}
+}
+try { applyTheme(JSON.parse(localStorage.getItem('theme') || 'null')); } catch (e) {}
+fetch(API_URL + '?action=theme').then(r => r.json()).then(r => applyTheme(r.theme)).catch(() => {});
 const POLL_MS = 10000;     // ดึงออเดอร์ใหม่ทุก 10 วินาที
 const LATE_MIN = 15;       // รอเกินกี่นาทีให้ขึ้นสีแดง
 
