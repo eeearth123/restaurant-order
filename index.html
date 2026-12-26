@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>สั่งอาหาร · สูตรลับตำรับต้นเจียน</title>
+<title>สั่งอาหาร</title>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   /* ===== ตั้งค่าตรงนี้ ===== */
-  :root{
-    --orange:#E8590C; --orange-d:#C94A07; --wood:#6B4226; --cream:#FFF6E9;
+  :root{--orange-d:#C94A07;--orange-soft:#FFE9DA;--wood-2:#8a6248;--wood-3:#a88569;--on-wood:#F5D7B2;--font:'Prompt';
+    --orange:#E8590C; --wood:#6B4226; --cream:#FFF6E9;
     --paper:#FFFDF8; --line:#EADBC8; --grey:#8C7B6B;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{font-family:'Prompt',sans-serif;background:var(--cream);color:var(--wood);min-height:100vh;padding-bottom:96px}
+  body{font-family:var(--font),'Prompt',sans-serif;background:var(--cream);color:var(--wood);min-height:100vh;padding-bottom:96px}
   header{position:sticky;top:0;z-index:5;background:var(--wood);color:#fff;padding:14px 16px 0}
-  .shop{font-size:12px;color:#F5D7B2}
+  .shop{font-size:12px;color:var(--on-wood)}
   .title{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:600;padding:2px 0 10px}
   .table-chip{background:var(--orange);font-size:14px;font-weight:500;padding:4px 12px;border-radius:999px}
   .tabs{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;scrollbar-width:none}
   .tabs::-webkit-scrollbar{display:none}
-  .tab{flex:none;border:1px solid #8a6248;color:#F5D7B2;background:transparent;font:inherit;font-size:14px;padding:6px 14px;border-radius:999px}
+  .tab{flex:none;border:1px solid var(--wood-2);color:var(--on-wood);background:transparent;font:inherit;font-size:14px;padding:6px 14px;border-radius:999px}
   .tab.on{background:var(--cream);color:var(--wood);border-color:var(--cream);font-weight:500}
   main{padding:12px 12px 0;display:grid;grid-template-columns:1fr;gap:10px}
   @media (min-width:640px){main{grid-template-columns:1fr 1fr}}
@@ -35,7 +35,7 @@
   .plus{background:var(--orange);color:#fff}
   .minus{background:var(--line);color:var(--wood)}
   .n{min-width:16px;text-align:center;font-weight:600}
-  .bar{position:fixed;left:12px;right:12px;bottom:14px;z-index:6;background:var(--orange);color:#fff;border:none;border-radius:16px;padding:14px 18px;font:inherit;font-size:16px;font-weight:500;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 20px rgba(107,66,38,.3);transform:translateY(140%);transition:transform .25s}
+  .bar{position:fixed;left:12px;right:12px;bottom:14px;z-index:6;background:var(--orange);color:#fff;border:none;border-radius:16px;padding:14px 18px;font:inherit;font-size:16px;font-weight:500;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.18);transform:translateY(140%);transition:transform .25s}
   .bar.show{transform:none}
   .badge{background:#fff;color:var(--orange);border-radius:999px;padding:1px 9px;margin-right:8px;font-weight:600}
   /* sheet */
@@ -61,8 +61,41 @@
 
 <script>
 /* ===== ตั้งค่าตรงนี้ ===== */
-const LIFF_ID = '2013144357-nxzADcWP';                               // จาก LINE Developers > LIFF
-const API_URL = 'https://script.google.com/macros/s/AKfycbwewu2qnfiisXaA0qKtHNizxfLhxGqE3vxXJl1R-TtmiHM5Brja64F5kKbr-tp5fg/exec';  // URL เดียวกับ Webhook
+const LIFF_ID = 'ใส่_LIFF_ID';                               // จาก LINE Developers > LIFF
+const API_URL = 'ใส่_URL_ของ_Apps_Script_ที่ลงท้าย_/exec';  // URL เดียวกับ Webhook
+
+// ===== ธีมร้าน: ดึงจากชีต Config ผ่าน API แล้วจำไว้ในเครื่อง (เปิดครั้งหน้าใช้ธีมล่าสุดทันที) =====
+function mixHex(a, b, w) {
+  const h = x => { x = String(x || '').replace('#', ''); if (x.length === 3) x = x.split('').map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(x.substr(i, 2), 16) || 0); };
+  const A = h(a), B = h(b);
+  return '#' + A.map((v, i) => Math.round(v * (1 - w) + B[i] * w).toString(16).padStart(2, '0')).join('');
+}
+function applyTheme(t) {
+  if (!t || !t.primary) return;
+  const r = document.documentElement.style;
+  r.setProperty('--orange', t.primary);
+  r.setProperty('--orange-d', mixHex(t.primary, '#000000', 0.15));
+  r.setProperty('--orange-soft', mixHex(t.primary, '#FFFFFF', 0.85));
+  r.setProperty('--wood', t.dark);
+  r.setProperty('--wood-2', mixHex(t.dark, '#FFFFFF', 0.25));
+  r.setProperty('--wood-3', mixHex(t.dark, '#FFFFFF', 0.4));
+  r.setProperty('--on-wood', mixHex(t.dark, '#FFFFFF', 0.7));
+  r.setProperty('--cream', t.bg);
+  r.setProperty('--paper', t.card);
+  r.setProperty('--line', t.line);
+  r.setProperty('--grey', t.muted);
+  if (t.font && /^[A-Za-z0-9 ]{2,40}$/.test(t.font)) {
+    if (!document.getElementById('theme-font')) {
+      const l = document.createElement('link'); l.id = 'theme-font'; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(t.font).replace(/%20/g, '+') + ':wght@400;500;600&display=swap';
+      document.head.appendChild(l);
+    }
+    r.setProperty('--font', "'" + t.font + "'");
+  }
+  if (t.shopName && document.title.indexOf(t.shopName) < 0) document.title = document.title + ' · ' + t.shopName;
+  try { localStorage.setItem('theme', JSON.stringify(t)); } catch (e) {}
+}
+try { applyTheme(JSON.parse(localStorage.getItem('theme') || 'null')); } catch (e) {}
 
 const state = { items: [], cart: {}, table: null, cat: null };
 const $ = s => document.querySelector(s);
@@ -79,6 +112,7 @@ async function start() {
     const res = await fetch(API_URL + '?action=menu').then(r => r.json());
     if (!res.ok) throw new Error(res.error);
     state.items = res.items;
+    applyTheme(res.theme);
     renderMenu(res.shop);
   } catch (e) {
     fatal('โหลดเมนูไม่สำเร็จ', 'ตรวจสอบอินเทอร์เน็ต แล้วลองใหม่อีกครั้ง');
